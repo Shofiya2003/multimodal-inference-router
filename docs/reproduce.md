@@ -133,7 +133,6 @@ Policies, metrics, and result files: [`docs/routing-benchmark.md`](routing-bench
 
 **Analysis and docs**
 
-- [`analysis/plot.ipynb`](../analysis/plot.ipynb): plots from `results/phase1/` for architecture, memory, vCPU, quantization, and concurrency, plus a summary figure. The figures are saved in the notebook's outputs.
 - [`analysis/quantization/`](../analysis/quantization/): f16 vs. Q8_0 vs. Q4_K_M on the c7i.2xlarge: speed, memory, and answer quality ([`README.md`](../analysis/quantization/README.md)), its figures, and [`make_plots.py`](../analysis/quantization/make_plots.py), which regenerates them.
 - [`analysis/routing/`](../analysis/routing/): the routing results write-up ([`README.md`](../analysis/routing/README.md)), its figures, and [`analyze_routing.py`](../analysis/routing/analyze_routing.py), which regenerates them from `results/routing/`.
 - [`docs/baseline-benchmark.md`](baseline-benchmark.md): baseline benchmark setup, methodology, metrics, and reproduction steps.
@@ -142,28 +141,28 @@ Policies, metrics, and result files: [`docs/routing-benchmark.md`](routing-bench
 
 **Results**
 
-- [`results/phase1/`](../results/phase1/): one folder per node label and quantization, named `<node>__<model>`. `summary.csv` / `requests.csv` (v1) hold one-request-at-a-time runs from the first version of `benchmark.py`; `summary_v2.csv` / `requests_v2.csv` (v2) hold runs from the current version (concurrency sweeps and routing profiles); `logs/` holds `experiment.sh` and `llama-server` output.
+- [`results/phase1/`](../results/phase1/): one folder per node label and quantization, named `<node>__<model>`. `summary.csv` / `requests.csv` (v1) hold one-request-at-a-time runs from the first version of `benchmark.py`; `summary_v2.csv` / `requests_v2.csv` (v2) hold runs from the current version (concurrency sweeps and routing profiles). Console logs are not kept.
 
   | Folder (`…__Qwen2.5-Omni-3B-<quant>`) | Configuration | Files |
   | ------------------------------------- | ------------- | ----- |
-  | `c7i.2xlarge__…-Q8_0` | Baseline; Q8_0 concurrency sweep | v1, v2, log |
-  | `c7i.2xlarge-abhinav__…-Q8_0` | Baseline on a second instance (reference for the RAM rows) | v1 |
+  | `c7i.2xlarge__…-Q8_0` | Baseline; Q8_0 concurrency sweep | v1, v2 |
+  | `c7i.2xlarge-2nd__…-Q8_0` | Baseline on a second instance (reference for the RAM rows) | v1 |
   | `c7i.2xlarge-amx__…-Q8_0`, `c7i.2xlarge-noamx__…-Q8_0` | AMX on and off, same instance | v1 |
-  | `c6i.2xlarge__…-Q8_0` | Intel Ice Lake, no AMX | v1, v2, log |
-  | `c7a.2xlarge__…-Q8_0` | AMD Genoa | v1, v2 (partial sweep), log |
+  | `c6i.2xlarge__…-Q8_0` | Intel Ice Lake, no AMX | v1, v2 |
+  | `c7a.2xlarge__…-Q8_0` | AMD Genoa | v1, v2 (partial sweep) |
   | `c8g.2xlarge__…-Q8_0` | ARM Graviton4 | v2 (partial sweep) |
   | `c7i.1xlarge-q8__…-Q8_0`, `c7i.4xlarge-q8__…-Q8_0` | 4 and 16 vCPUs (`c7i.1xlarge` is the c7i.xlarge) | v1 |
   | `m7i.2xlarge__…-Q8_0`, `r7i.2xlarge__…-Q8_0` | 32 and 64 GB RAM | v1 |
-  | `c7i.2xlarge__…-Q4_K_M` | 4-bit quantization; Q4_K_M concurrency sweep | v1, v2, log |
-  | `c7i.2xlarge__…-f16` | 16-bit weights | v1, log |
+  | `c7i.2xlarge__…-Q4_K_M` | 4-bit quantization; Q4_K_M concurrency sweep | v1, v2 |
+  | `c7i.2xlarge__…-f16` | 16-bit weights | v1 |
   | `c7a.2xlarge-p2__…`, `c7i.xlarge-p2__…`, `m8g.xlarge-p2__…` | Routing cluster node profiles | v2 |
 
-- [`results/routing/`](../results/routing/): [`summary.csv`](../results/routing/summary.csv) (one row per run and request group), [`requests.csv`](../results/routing/requests.csv) (one row per request), [`nodes.json`](../results/routing/nodes.json) (the cluster configuration used), [`c7i-memory-rerun.csv`](../results/routing/c7i-memory-rerun.csv) (c7i.xlarge memory samples during the rerun), and [`routing-console.log`](../results/routing/routing-console.log).
+- [`results/routing/`](../results/routing/): [`summary.csv`](../results/routing/summary.csv) (one row per run and request group), [`requests.csv`](../results/routing/requests.csv) (one row per request), [`nodes.json`](../results/routing/nodes.json) (the cluster configuration used), and [`sim_summary.csv`](../results/routing/sim_summary.csv) (simulated runs of every policy).
 - [`results/routing-stage/`](../results/routing-stage/): live runs of the `stage` policy on Phase 2 traces, with [`compare.txt`](../results/routing-stage/compare.txt) against `rr`, `least` and `ect`.
 - [`results/interference/`](../results/interference/) and [`results/concurrency/`](../results/concurrency/): slowdowns of requests sharing a node (pairs, and groups of 2–4).
 - [`results/split/`](../results/split/) and [`results/movement/`](../results/movement/): prefill/decode split across two nodes, and the network cost of moving request payloads.
 - [`results/phase1/*-b256__*`](../results/phase1/): node profiles with chunked prefill (`-b 256 -ub 256`).
-- [`results/quality/`](../results/quality/): [`answers.csv`](../results/quality/answers.csv), [`scores.csv`](../results/quality/scores.csv), [`perplexity.csv`](../results/quality/perplexity.csv), and the raw perplexity logs (`perplexity-<quant>.log`).
+- [`results/quality/`](../results/quality/): [`answers.csv`](../results/quality/answers.csv), [`scores.csv`](../results/quality/scores.csv), [`perplexity.csv`](../results/quality/perplexity.csv).
 
 ## 4. Results Format
 

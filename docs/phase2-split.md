@@ -4,8 +4,6 @@ A request can be processed in two places: the prompt (with its image or audio) o
 
 It can pay off because our nodes are good at different stages. In the Phase 1 profiles the c7a processes prompts fastest, while the m8g generates tokens about twice as fast (23.6 vs 11.9 tok/s). Whether the split wins depends on the size of the KV cache, the link between the nodes and the request's workload. `split.py` measures exactly that, and writes the numbers the routing policies use.
 
-The experiment plan is in [phase2-experiment-plan.md](phase2-experiment-plan.md) (experiment 3).
-
 ## What we split, and what we don't
 
 A request goes through three stages:

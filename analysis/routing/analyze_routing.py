@@ -4,7 +4,7 @@ throughput and cost, and how accurate ect's predictions were.
     python analysis/routing/analyze_routing.py
 
 Reads results/routing/requests.csv and summary.csv, prints the tables in README.md and writes
-routing_latency, routing_placement and routing_throughput_cost (.pdf and .png) next to this script.
+routing_latency, routing_placement and routing_throughput_cost (.png) next to this script.
 Uses the latest run of each (trace, policy), so a repeated run replaces an earlier one.
 """
 import sys
@@ -104,8 +104,7 @@ def fig_throughput_cost(t, path):
     for ax in axes:
         ax.set_ylim(0, ax.get_ylim()[1] * 1.12)
     axes[1].legend(frameon=False, loc='lower right', bbox_to_anchor=(1, 1.08), ncol=len(POLICIES), handlelength=1)
-    fig.savefig(path, bbox_inches='tight', pad_inches=0.02)
-    fig.savefig(path.with_suffix('.png'), dpi=200, bbox_inches='tight')
+    fig.savefig(path, dpi=200, bbox_inches='tight')
 
 
 def fig_latency(t, path):
@@ -139,8 +138,7 @@ def fig_latency(t, path):
     fig.supylabel('p95 latency, s (dot: median)', color=INK2, fontsize=6.5, x=0.0)
     axes[0][0].legend(frameon=False, loc='lower right', bbox_to_anchor=(1, 0.98), ncol=len(POLICIES),
                       handlelength=1, columnspacing=1)
-    fig.savefig(path, bbox_inches='tight', pad_inches=0.02)
-    fig.savefig(path.with_suffix('.png'), dpi=200, bbox_inches='tight')
+    fig.savefig(path, dpi=200, bbox_inches='tight')
 
 
 def fig_placement(t, path, load='cluster-load90'):
@@ -170,8 +168,7 @@ def fig_placement(t, path, load='cluster-load90'):
     ax.set_yticks([0, .5, 1])
     ax.set_yticklabels(['0', '50%', '100%'])
     ax.legend(frameon=False, loc='upper center', ncol=3, bbox_to_anchor=(0.5, -0.52), handlelength=1)
-    fig.savefig(path, bbox_inches='tight', pad_inches=0.02)
-    fig.savefig(path.with_suffix('.png'), dpi=200, bbox_inches='tight')
+    fig.savefig(path, dpi=200, bbox_inches='tight')
 
 
 def main():
@@ -195,10 +192,10 @@ def main():
     print('\nthroughput and cost (all requests):')
     print(tc.round(3).to_string(index=False))
 
-    fig_latency(lat, HERE / 'routing_latency.pdf')
-    fig_placement(place, HERE / 'routing_placement.pdf')
-    fig_throughput_cost(tc, HERE / 'routing_throughput_cost.pdf')
-    print(f'\nwrote routing_latency, routing_placement and routing_throughput_cost (.pdf, .png) in {HERE}')
+    fig_latency(lat, HERE / 'routing_latency.png')
+    fig_placement(place, HERE / 'routing_placement.png')
+    fig_throughput_cost(tc, HERE / 'routing_throughput_cost.png')
+    print(f'\nwrote routing_latency, routing_placement and routing_throughput_cost (.png) in {HERE}')
 
 
 if __name__ == '__main__':

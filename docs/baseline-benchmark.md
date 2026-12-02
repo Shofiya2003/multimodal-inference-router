@@ -41,7 +41,7 @@ Every request uses temperature 0 (greedy decoding), at most 128 output tokens an
 
 The vCPU rows change RAM along with vCPUs, because EC2 ties them within a family.
 
-**Same type, different machine.** Teammates ran on their own instances, so the baseline was measured on three c7i.2xlarge machines (`c7i.2xlarge`, `c7i.2xlarge-abhinav`, `c7i.2xlarge-amx`). They differed by up to 27% in prefill time and under 3% in decode speed. Each comparison uses runs from one machine where possible: AMX on and off ran on the same instance (`-amx` / `-noamx`), m7i and r7i are compared with `-abhinav`, and the quantizations ran on one instance.
+**Same type, different machine.** Teammates ran on their own instances, so the baseline was measured on three c7i.2xlarge machines (`c7i.2xlarge`, `c7i.2xlarge-2nd`, `c7i.2xlarge-amx`). They differed by up to 27% in prefill time and under 3% in decode speed. Each comparison uses runs from one machine where possible: AMX on and off ran on the same instance (`-amx` / `-noamx`), m7i and r7i are compared with `-2nd`, and the quantizations ran on one instance.
 
 **Concurrency and queueing.** On a subset of nodes (c6i, c7a, c7i with Q8_0 and Q4_K_M, c8g) we also vary how many requests are in flight: 1, 2 (both slots busy), and 4 with a 4-slot server. At 5 and 10 there are more requests than slots, so we deliberately let a queue build up in the server and measure each request's time waiting in it (`queue_s`) along with latency and throughput. This shows how much a second slot helps, and what queueing does to latency and throughput once a node has more requests than slots.
 
@@ -144,7 +144,7 @@ python src/benchmark.py --repeats 2 --concurrency 5 --output fixed --allow-queue
 python src/benchmark.py --concurrency 1 2 --output fixed               # c8g
 ```
 
-Results: `summary_v2.csv` and `requests_v2.csv` (one row per workload × concurrency × output mode), plus the server logs in `logs/`, in these folders:
+Results: `summary_v2.csv` and `requests_v2.csv` (one row per workload × concurrency × output mode), in these folders:
 
 | Node                 | Results folder (`results/phase1/…`) |
 | -------------------- | ----------------------------------- |
@@ -175,7 +175,6 @@ Results are only ever **appended**, to one folder per node label and model, so t
 ```
 results/phase1/<node>__<model>/summary_v2.csv     # one row per workload, concurrency and output mode
 results/phase1/<node>__<model>/requests_v2.csv    # one row per request, written as each one finishes
-results/phase1/<node>__<model>/logs/              # experiment.sh console output
 results/quality/{answers,scores,perplexity}.csv
 ```
 

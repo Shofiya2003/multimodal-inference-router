@@ -65,7 +65,7 @@ python src/tracegen.py make --arrivals onoff --load 0.9 --nodes nodes.json
 python src/main.py run --trace traces/phase2/... --nodes nodes.json --policy ect --cluster C
 python src/corun.py pairs --node c7a.2xlarge-p2 --url http://127.0.0.1:18080 --ssh node-c7a --runs 02 04 07 --pairs 02+04 04+07
 python src/corun.py summarize results/interference/c7a.2xlarge-p2__Qwen2.5-Omni-3B-Q8_0
-python analysis/phase2/analyze.py --out results/phase2-analysis && python analysis/phase2/figures.py results/phase2-analysis
+python src/stagesim.py run --trace traces/phase2/poisson-load1.0-s1.csv   # compare all policies offline
 ```
 
 Scripts import each other by file name (`from benchmark import ...`, `from loaders.coco import ...`), which works because Python puts the running script's folder (`src/`) on the import path. New code goes directly in `src/`.

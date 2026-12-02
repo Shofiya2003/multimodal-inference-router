@@ -87,14 +87,14 @@ Chunked prefill (`-b 256 -ub 256`) does not remove the stalls on CPU: it improve
 
 [`src/stagesim.py`](src/stagesim.py) is an offline stage-level simulator: `validate` checks its node model against the measured interference slowdowns, and `run` compares all five policies on a trace.
 
-**Also measured:** per-stage timing (encode, prefill, decode) from a patched `llama-server`, the network cost of moving requests and KV caches between nodes, and splitting one request across two nodes (prefill on one, decode on another). Design: [`docs/phase2-experiment-plan.md`](docs/phase2-experiment-plan.md).
+**Also measured:** per-stage timing (encode, prefill, decode) from a patched `llama-server`, the network cost of moving requests and KV caches between nodes, and splitting one request across two nodes (prefill on one, decode on another). Method and results: [interference](docs/phase2-interference.md), [prefill/decode split](docs/phase2-split.md), [traffic generation](docs/phase2-traffic-generation.md).
 
 ## Repository layout
 
 ```
 src/            benchmark client, router/ (all policies), stage simulator, trace generator, cluster runner, server setup (run.sh)
 tests/          unit tests for the adaptive and stage-aware routers
-analysis/       figures and write-ups: figures/, routing/, quantization/, phase2/, plot.ipynb
+analysis/       figures and write-ups: figures/, routing/, quantization/
 results/        raw measurements: phase1/ (per-node profiles), routing/, routing-stage/, interference/, concurrency/, split/, movement/, quality/
 docs/           methodology for each experiment, cluster runbook, reproduction steps
 traces/         the open-loop traffic traces replayed by every routing policy (phase2/: Poisson and on/off traces)

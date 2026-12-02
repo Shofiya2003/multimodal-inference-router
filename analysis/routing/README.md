@@ -48,7 +48,7 @@ These results describe the conditions we benchmarked: one model and quantization
 
 ## For the report
 
-Figures are in this folder: `.pdf` for LaTeX, `.png` for Word or slides.
+Figures are in this folder as `.png`; `analyze_routing.py` regenerates them.
 
 | File                       | Figure                                                               |
 | -------------------------- | -------------------------------------------------------------------- |
