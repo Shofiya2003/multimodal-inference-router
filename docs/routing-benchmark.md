@@ -1,6 +1,6 @@
 # Phase 1 Routing Benchmarks: Routing Multimodal Requests over Heterogeneous CPU Nodes
 
-**Code:** `main.py` (runner), `router.py` (routing policies). 
+**Code:** `main.py` (runner), `router/` (routing policies). 
 
 Step-by-step cluster setup: `docs/routing-cluster-runbook.md`. 
 

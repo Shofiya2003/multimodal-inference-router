@@ -8,11 +8,18 @@ src/
                     latency, prefill/decode speed, CPU and memory; its request_once() is shared by
                     every tool and also returns encoding_ms (patched llama-server) and response_bytes
   quality.py        answer quality per quantization (ROUGE-L vs f16, word error rate)
-  router.py         the routing algorithm: Router with the policies (random, rr, least, ect, slo),
-                    its cost model, and the node models it is built from (Phase 1 profiles +
-                    nodes.json); a library, no command line
+  router/           the routing algorithms (a library, no command line):
+    router.py       Router with the policies (random, rr, least, ect, slo) and AdaptiveRouter
+                    (`adaptive`: router-side queue + learned pairwise slowdowns), the cost model,
+                    and the node models it is built from (Phase 1 profiles + nodes.json)
+    stage.py        StageRouter (`stage`): per-node timelines of each request's prompt work and
+                    decode; prompt work freezes neighbours' decode; may hold a request in the queue
+    predictor.py, interference.py, calibrate.py, models.py   the adaptive router's predictor,
+                    slowdown tables, online calibration and data types
+  stagesim.py       stage-level simulator: `validate` (vs exp. 4 slowdowns), `run` (all policies on
+                    a trace)
   main.py           the routing runner: `capacity` (predicted cluster capacity), `run` (replays a
-                    trace over the live cluster with one policy), `sim` (simulates every policy);
+                    trace over the live cluster with one policy, incl. adaptive and stage), `sim` (simulates every policy);
                     summary metrics are in its evaluation stage (evaluate_run / evaluate_sim)
   tracegen.py       all trace generation: steady, bursty, step, ramp and replayed arrivals, mixes,
                     deadlines (`make`), and the routing benchmarks' traces (`phase1`)

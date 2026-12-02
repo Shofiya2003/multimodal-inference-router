@@ -56,24 +56,48 @@ On CPU, throughput stops rising once the requests in flight match the server's s
 
 Doubling vCPUs roughly doubles both prefill and decode speed, while extra memory (32 or 64 GB instead of 16 GB) made no difference. Q8_0 matches f16 quality at 1.8× the decode speed. Q4_K_M is faster again, but its answer quality drops noticeably.
 
+### 5. Stage-aware routing: requests sharing a node don't slow each other equally
+
+Running two requests at once on one node, the slowdown depends on the neighbour. A chat request next to another chat slows 1.03× on AMD Genoa, but next to a 3,072-token prompt it slows 3.2×, and on Graviton4 up to 23×. The cause is stalls: while a neighbour encodes an image or audio clip or prefills a long prompt, `llama-server` produces no tokens for anyone else on that node. The heavy request is barely affected (1.05–1.2×). Raw data: [`results/interference/`](results/interference/), [`results/concurrency/`](results/concurrency/).
+
+The `stage` policy models this directly (see below) and was run live on the 3-node cluster against `rr`, `least` and `ect` on the same traces ([`results/routing-stage/compare.txt`](results/routing-stage/compare.txt)):
+
+| Trace | Policy | Requests meeting all SLOs | Median E2E | p95 TTFT | Chat p95 TTFT |
+|---|---|---|---|---|---|
+| Poisson, load 1.0 | `ect` | 41.0% | 31.0 s | 66.1 s | 48.6 s |
+| | **`stage`** | **47.8%** | **21.6 s** | **51.0 s** | **17.4 s** |
+| On/off bursts, load 0.7 | `ect` | 32.5% | 51.7 s | 181.3 s | 175.4 s |
+| | **`stage`** | 32.5% | **33.1 s** | **174.8 s** | **95.6 s** |
+| Poisson, load 0.6 | `ect` | 77.7% | 11.0 s | 34.2 s | 0.7 s |
+| | **`stage`** | **83.0%** | 11.6 s | 30.5 s | 0.7 s |
+
+The gain grows with load: at light load there are few neighbours to protect, so `stage` and `ect` mostly agree. Each row is a single run (one trace seed), so differences of a few percent are within run-to-run noise.
+
+Chunked prefill (`-b 256 -ub 256`) does not remove the stalls on CPU: it improves time to first token for concurrent requests but slows decode, and end-to-end latency stays the same or gets worse (up to 54% on c7i, whose AMX units need large batches). Profiles: `results/phase1/*-b256__*`.
+
 ## How the router works
 
-[`src/router.py`](src/router.py) implements the policies; [`src/main.py`](src/main.py) replays a trace against the live cluster or simulates every policy on it.
+[`src/router/`](src/router/) implements the policies; [`src/main.py`](src/main.py) replays a trace against the live cluster or simulates the policies on it.
 
 - **`rr`** sends requests to the nodes in turn.
 - **`least`** picks the node with the fewest requests in flight per slot.
 - **`ect`** predicts, for every node, when the request would finish: the work already queued there plus this request's time on that node (from per-node, per-workload profiles, scaled by the node's measured slot gain). It picks the earliest.
+- **`adaptive`** holds requests in a router-side queue and corrects `ect`'s estimates with a slowdown factor per pair of request types, learned from completed requests.
+- **`stage`** ([`src/router/stage.py`](src/router/stage.py)) keeps a predicted timeline of each running request's stages (prompt work, then decode). Prompt work runs one request at a time and freezes the neighbours' decode; requests decoding together slow by the node's measured decode slowdown. For each node, and each time a slot frees up there, it predicts the new request's TTFT and finish and the delay it adds to its neighbours, then picks the option with the fewest SLO violations and the earliest finish. If waiting for a better node wins, it holds the request in the queue. Timelines are corrected live from each request's first token.
 
-**In progress (Phase 2):** extending the cost model with per-stage timing (encode, prefill, decode) from a patched `llama-server`, the network cost of moving requests and KV caches, splitting one request across two nodes (prefill where prompts are fastest, decode where tokens are fastest), and slowdowns between requests sharing a node. Design: [`docs/phase2-experiment-plan.md`](docs/phase2-experiment-plan.md).
+[`src/stagesim.py`](src/stagesim.py) is an offline stage-level simulator: `validate` checks its node model against the measured interference slowdowns, and `run` compares all five policies on a trace.
+
+**Also measured:** per-stage timing (encode, prefill, decode) from a patched `llama-server`, the network cost of moving requests and KV caches between nodes, and splitting one request across two nodes (prefill on one, decode on another). Design: [`docs/phase2-experiment-plan.md`](docs/phase2-experiment-plan.md).
 
 ## Repository layout
 
 ```
-src/            benchmark client, router, trace generator, cluster runner, server setup (run.sh)
+src/            benchmark client, router/ (all policies), stage simulator, trace generator, cluster runner, server setup (run.sh)
+tests/          unit tests for the adaptive and stage-aware routers
 analysis/       figures and write-ups: figures/, routing/, quantization/, phase2/, plot.ipynb
-results/        raw measurements: phase1/ (per-node profiles), routing/, quality/
+results/        raw measurements: phase1/ (per-node profiles), routing/, routing-stage/, interference/, concurrency/, split/, movement/, quality/
 docs/           methodology for each experiment, cluster runbook, reproduction steps
-traces/         the open-loop traffic traces replayed by every routing policy
+traces/         the open-loop traffic traces replayed by every routing policy (phase2/: Poisson and on/off traces)
 patches/        llama.cpp patch that reports per-request encoding time
 ```
 

@@ -123,8 +123,11 @@ Policies, metrics, and result files: [`docs/routing-benchmark.md`](routing-bench
 
 **Routing**
 
-- [`router.py`](../src/router.py): the routing policies (`rr`, `least`, `ect`, and the draft `slo`) and their cost model, built from the node profiles.
-- [`main.py`](../src/main.py): estimates cluster capacity (`capacity`), replays a trace over the cluster with one policy (`run`), and simulates every policy on a trace (`sim`).
+- [`router/router.py`](../src/router/router.py): the routing policies (`rr`, `least`, `ect`, the draft `slo`, and `adaptive`, the interference-aware queue router) and their cost model, built from the node profiles. [`predictor.py`](../src/router/predictor.py), [`interference.py`](../src/router/interference.py) and [`calibrate.py`](../src/router/calibrate.py) hold the adaptive router's latency predictor, pairwise slowdowns and online calibration.
+- [`router/stage.py`](../src/router/stage.py): the `stage` policy. It tracks where each running request is (prompt work or decode) and predicts a new request's TTFT, finish, and the delay it adds to its neighbours: prompt work runs one request at a time and freezes the neighbours' decode, as measured in the interference experiment. It may also hold a request for a busy node that will serve it better.
+- [`stagesim.py`](../src/stagesim.py): offline stage-level simulator. `validate` compares its node model with the measured interference slowdowns; `run` compares `rr`, `least`, `ect`, `adaptive`, and `stage` on a trace.
+- [`main.py`](../src/main.py): estimates cluster capacity (`capacity`), replays a trace over the cluster with one policy (`run`, including `--policy adaptive` and `--policy stage`), and simulates the commit-on-arrival policies on a trace (`sim`).
+- [`tests/`](../tests/): unit tests for the adaptive and stage routers. Run with `PYTHONPATH=src python -m pytest tests`.
 - [`nodes.example.json`](../nodes.example.json): template for the cluster's node list (`nodes.json`).
 - [`traces/`](../traces/): the two traffic traces replayed by every policy, [`cluster-load60.csv`](../traces/cluster-load60.csv) and [`cluster-load90.csv`](../traces/cluster-load90.csv).
 
@@ -156,6 +159,10 @@ Policies, metrics, and result files: [`docs/routing-benchmark.md`](routing-bench
   | `c7a.2xlarge-p2__…`, `c7i.xlarge-p2__…`, `m8g.xlarge-p2__…` | Routing cluster node profiles | v2 |
 
 - [`results/routing/`](../results/routing/): [`summary.csv`](../results/routing/summary.csv) (one row per run and request group), [`requests.csv`](../results/routing/requests.csv) (one row per request), [`nodes.json`](../results/routing/nodes.json) (the cluster configuration used), [`c7i-memory-rerun.csv`](../results/routing/c7i-memory-rerun.csv) (c7i.xlarge memory samples during the rerun), and [`routing-console.log`](../results/routing/routing-console.log).
+- [`results/routing-stage/`](../results/routing-stage/): live runs of the `stage` policy on Phase 2 traces, with [`compare.txt`](../results/routing-stage/compare.txt) against `rr`, `least` and `ect`.
+- [`results/interference/`](../results/interference/) and [`results/concurrency/`](../results/concurrency/): slowdowns of requests sharing a node (pairs, and groups of 2–4).
+- [`results/split/`](../results/split/) and [`results/movement/`](../results/movement/): prefill/decode split across two nodes, and the network cost of moving request payloads.
+- [`results/phase1/*-b256__*`](../results/phase1/): node profiles with chunked prefill (`-b 256 -ub 256`).
 - [`results/quality/`](../results/quality/): [`answers.csv`](../results/quality/answers.csv), [`scores.csv`](../results/quality/scores.csv), [`perplexity.csv`](../results/quality/perplexity.csv), and the raw perplexity logs (`perplexity-<quant>.log`).
 
 ## 4. Results Format
