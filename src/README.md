@@ -8,19 +8,29 @@ src/
                     latency, prefill/decode speed, CPU and memory; its request_once() is shared by
                     every tool and also returns encoding_ms (patched llama-server) and response_bytes
   quality.py        answer quality per quantization (ROUGE-L vs f16, word error rate)
+  catalog.py        macrobenchmark workload catalog: download/build/stats of the CoQA, ShareGPT and
+                    VQAv2 pools, with their measured class costs (catalog_sources/, loaders/catalog.py)
+  profile_reuse.py  prefix reuse profiling: cold/warm request timings and per-slot capability checks
+  macro_*.py        macrobenchmark pipeline: config, Azure trace conversion, dialogue manifest and
+                    pilot, per-node profiles, replay core/runner, queue (macro_queue.sh), tokens,
+                    quality and mixed-workload generations (docs/macrobenchmark.md)
   router/           the routing algorithms (a library, no command line):
     router.py       Router with the policies (random, rr, least, ect, slo) and AdaptiveRouter
                     (`adaptive`: router-side queue + learned pairwise slowdowns), the cost model,
                     and the node models it is built from (Phase 1 profiles + nodes.json)
-    stage.py        StageRouter (`stage`): per-node timelines of each request's prompt work and
-                    decode; prompt work freezes neighbours' decode; may hold a request in the queue
+    stage.py        StageRouter and its variants: `stage`, `stage-split` (EP+D disaggregation),
+                    `stage-tpot` (TPOT protection), `stage-prefix`/`stage-both` (resident prefix
+                    reuse); per-node timelines of prompt work and decode, prompt work freezes
+                    neighbours' decode, may hold a request in the queue
+    prefix.py       resident-slot state and verified prefix evidence for live KV-cache reuse
     predictor.py, interference.py, calibrate.py, models.py   the adaptive router's predictor,
                     slowdown tables, online calibration and data types
   stagesim.py       stage-level simulator: `validate` (vs exp. 4 slowdowns), `run` (all policies on
-                    a trace)
+                    a trace, including stage-split)
   main.py           the routing runner: `capacity` (predicted cluster capacity), `run` (replays a
-                    trace over the live cluster with one policy, incl. adaptive and stage), `sim` (simulates every policy);
-                    summary metrics are in its evaluation stage (evaluate_run / evaluate_sim)
+                    trace over the live cluster with one policy, incl. adaptive and every stage
+                    variant, with live prefix reuse and split KV transfers), `sim` (simulates every
+                    policy); summary metrics are in its evaluation stage (evaluate_run / evaluate_sim)
   tracegen.py       all trace generation: steady, bursty, step, ramp and replayed arrivals, mixes,
                     deadlines (`make`), and the routing benchmarks' traces (`phase1`)
                     (docs/phase2-traffic-generation.md)
@@ -45,6 +55,8 @@ src/
     cnn_dailymail.py  news articles cut to exact token counts (CNN/DailyMail)
     coco.py           images (COCO 2017 validation)
     librispeech.py    speech clips (Mini LibriSpeech)
+    multiturn.py      multi-turn dialogue manifests and media replay (data/reuse/)
+    catalog.py        macrobenchmark loaders for the catalog pools (CoQA, ShareGPT, VQAv2)
 ```
 
 Setup on each machine, from the repository root:

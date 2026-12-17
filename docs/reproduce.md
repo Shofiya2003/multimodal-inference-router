@@ -124,9 +124,11 @@ Policies, metrics, and result files: [`docs/routing-benchmark.md`](routing-bench
 **Routing**
 
 - [`router/router.py`](../src/router/router.py): the routing policies (`rr`, `least`, `ect`, the draft `slo`, and `adaptive`, the interference-aware queue router) and their cost model, built from the node profiles. [`predictor.py`](../src/router/predictor.py), [`interference.py`](../src/router/interference.py) and [`calibrate.py`](../src/router/calibrate.py) hold the adaptive router's latency predictor, pairwise slowdowns and online calibration.
-- [`router/stage.py`](../src/router/stage.py): the `stage` policy. It tracks where each running request is (prompt work or decode) and predicts a new request's TTFT, finish, and the delay it adds to its neighbours: prompt work runs one request at a time and freezes the neighbours' decode, as measured in the interference experiment. It may also hold a request for a busy node that will serve it better.
-- [`stagesim.py`](../src/stagesim.py): offline stage-level simulator. `validate` compares its node model with the measured interference slowdowns; `run` compares `rr`, `least`, `ect`, `adaptive`, and `stage` on a trace.
-- [`main.py`](../src/main.py): estimates cluster capacity (`capacity`), replays a trace over the cluster with one policy (`run`, including `--policy adaptive` and `--policy stage`), and simulates the commit-on-arrival policies on a trace (`sim`).
+- [`router/stage.py`](../src/router/stage.py): the stage-aware policies. `stage` tracks where each running request is (prompt work or decode) and predicts a new request's TTFT, finish, and the delay it adds to its neighbours: prompt work runs one request at a time and freezes the neighbours' decode, as measured in the interference experiment; it may also hold a request for a busy node that will serve it better. Variants add EP+D split (`stage-split`), TPOT protection (`stage-tpot`), resident prefix reuse (`stage-prefix`, `stage-both`).
+- [`router/prefix.py`](../src/router/prefix.py): resident-slot state and verified prefix evidence, so a follow-up can reuse its context's KV cache only when the slot is still intact.
+- [`macro_*.py`](../src/macro_config.py) and [`catalog.py`](../src/catalog.py): the macrobenchmark pipeline — reproducible workload catalog, Azure 2023 arrival trace conversion, three-turn dialogue manifest and pilot, replay queue, and analysis ([`docs/macrobenchmark.md`](macrobenchmark.md)).
+- [`stagesim.py`](../src/stagesim.py): offline stage-level simulator. `validate` compares its node model with the measured interference slowdowns; `run` compares `rr`, `least`, `ect`, `adaptive`, `stage` and `stage-split` on a trace.
+- [`main.py`](../src/main.py): estimates cluster capacity (`capacity`), replays a trace over the cluster with one policy (`run`, including `--policy adaptive`, `stage`, `stage-split`, `stage-tpot`, `stage-prefix`, `stage-both` and `--reuse-profile`), and simulates the commit-on-arrival policies on a trace (`sim`).
 - [`tests/`](../tests/): unit tests for the adaptive and stage routers. Run with `PYTHONPATH=src python -m pytest tests`.
 - [`nodes.example.json`](../nodes.example.json): template for the cluster's node list (`nodes.json`).
 - [`traces/`](../traces/): the two traffic traces replayed by every policy, [`cluster-load60.csv`](../traces/cluster-load60.csv) and [`cluster-load90.csv`](../traces/cluster-load90.csv).
@@ -135,9 +137,14 @@ Policies, metrics, and result files: [`docs/routing-benchmark.md`](routing-bench
 
 - [`analysis/quantization/`](../analysis/quantization/): f16 vs. Q8_0 vs. Q4_K_M on the c7i.2xlarge: speed, memory, and answer quality ([`README.md`](../analysis/quantization/README.md)), its figures, and [`make_plots.py`](../analysis/quantization/make_plots.py), which regenerates them.
 - [`analysis/routing/`](../analysis/routing/): the routing results write-up ([`README.md`](../analysis/routing/README.md)), its figures, and [`analyze_routing.py`](../analysis/routing/analyze_routing.py), which regenerates them from `results/routing/`.
+- [`analysis/phase2/`](../analysis/phase2/): Phase 2 measurement analysis and macrobenchmark tables (`analyze.py`, `macro_analyze.py`, `macro_tables.py`, `macro_extra.py`, `split_tables.py`).
+- [`analysis/evaluation/`](../analysis/evaluation/): Evaluation section report (`evaluation.typ`, `discussion.typ`) and `eval_figures.py`, which regenerates its figures.
 - [`docs/baseline-benchmark.md`](baseline-benchmark.md): baseline benchmark setup, methodology, metrics, and reproduction steps.
 - [`docs/routing-benchmark.md`](routing-benchmark.md): routing benchmark motivation, cluster, traffic, policies, and metrics.
 - [`docs/routing-cluster-runbook.md`](routing-cluster-runbook.md): step-by-step setup and runs for the routing cluster.
+- [`docs/routing-stage.md`](routing-stage.md), [`docs/routing-stage-split.md`](routing-stage-split.md), [`docs/routing-tpot-prefix-mvp.md`](routing-tpot-prefix-mvp.md): stage-aware policy results, EP+D split design, and TPOT/prefix MVP.
+- [`docs/macrobenchmark.md`](macrobenchmark.md), [`docs/macrobenchmark-design.md`](macrobenchmark-design.md), [`docs/macrobenchmark-plan.md`](macrobenchmark-plan.md), [`docs/macrobenchmark-lesson.md`](macrobenchmark-lesson.md): the team macrobenchmark results, design decisions, plan and background.
+- [`docs/cluster-access.md`](cluster-access.md): shared Phase 2 cluster access.
 
 **Results**
 
@@ -158,7 +165,12 @@ Policies, metrics, and result files: [`docs/routing-benchmark.md`](routing-bench
   | `c7a.2xlarge-p2__…`, `c7i.xlarge-p2__…`, `m8g.xlarge-p2__…` | Routing cluster node profiles | v2 |
 
 - [`results/routing/`](../results/routing/): [`summary.csv`](../results/routing/summary.csv) (one row per run and request group), [`requests.csv`](../results/routing/requests.csv) (one row per request), [`nodes.json`](../results/routing/nodes.json) (the cluster configuration used), and [`sim_summary.csv`](../results/routing/sim_summary.csv) (simulated runs of every policy).
-- [`results/routing-stage/`](../results/routing-stage/): live runs of the `stage` policy on Phase 2 traces, with [`compare.txt`](../results/routing-stage/compare.txt) against `rr`, `least` and `ect`.
+- [`results/routing-stage/`](../results/routing-stage/): live runs of the `stage` policy on Phase 2 traces, with [`compare.txt`](../results/routing-stage/compare.txt) against `rr`, `least`, `ect` and `adaptive`.
+- [`results/routing-adaptive/`](../results/routing-adaptive/), [`results/routing-split/`](../results/routing-split/), [`results/routing-stage-tpot/`](../results/routing-stage-tpot/): live runs of the adaptive router, `stage-split` (AMX-on cluster, [`tables.md`](../results/routing-split/live-amx/tables.md)) and `stage-tpot`.
+- [`results/stagesim/`](../results/stagesim/) and [`results/tpot-prefix/`](../results/tpot-prefix/): simulator outputs, including the TPOT and resident-prefix MVP comparison.
+- [`results/7-policies/`](../results/7-policies/): the seven-policy evaluation at loads 0.6, 1.0 and 1.4 — prefix reuse profiles, routing CSVs, traces, and the interactive [`router_report.html`](../results/7-policies/report/router_report.html).
+- [`results/macro-team-mixed/`](../results/macro-team-mixed/) and [`results/macro/`](../results/macro/): the team macrobenchmark on Azure 2023 arrivals, its pilot, node configs, and analysis tables (`analysis/macro_headline.csv`, `macro_conversations.csv`, ...).
+- [`results/kv-reuse/`](../results/kv-reuse/): resident prefix reuse smoke runs and simulator checks.
 - [`results/interference/`](../results/interference/) and [`results/concurrency/`](../results/concurrency/): slowdowns of requests sharing a node (pairs, and groups of 2–4).
 - [`results/split/`](../results/split/) and [`results/movement/`](../results/movement/): prefill/decode split across two nodes, and the network cost of moving request payloads.
 - [`results/phase1/*-b256__*`](../results/phase1/): node profiles with chunked prefill (`-b 256 -ub 256`).

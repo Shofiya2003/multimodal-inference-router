@@ -6,7 +6,7 @@ On a 3-node cluster at 90% load, a router that predicts each request's completio
 
 **Stack:** Python, llama.cpp / `llama-server` (CPU and CUDA builds, a C++ patch for per-stage timing), GGUF quantization (f16, Q8_0, Q4_K_M), AWS EC2, Bash, pandas, matplotlib.
 
-**What it covers:** inference benchmarking (TTFT, prefill and decode throughput, p95 latency, queueing), continuous batching, quantization trade-offs, cost-model-based request routing, open-loop traffic generation, and prefill/decode disaggregation with KV-cache transfer between nodes.
+**What it covers:** inference benchmarking (TTFT, prefill and decode throughput, p95 latency, queueing), continuous batching, quantization trade-offs, cost-model-based request routing, open-loop traffic generation, prefill/decode disaggregation with KV-cache transfer between nodes, stage-aware routing with TPOT protection, resident KV-cache prefix reuse, and a macrobenchmark on real Azure 2023 arrival traces.
 
 ## Results
 
@@ -75,6 +75,30 @@ The gain grows with load: at light load there are few neighbours to protect, so 
 
 Chunked prefill (`-b 256 -ub 256`) does not remove the stalls on CPU: it improves time to first token for concurrent requests but slows decode, and end-to-end latency stays the same or gets worse (up to 54% on c7i, whose AMX units need large batches). Profiles: `results/phase1/*-b256__*`.
 
+### 6. Stage-aware extensions: EP+D split, TPOT protection, and prefix reuse
+
+The `stage` policy extends in three directions, each evaluated on the live AMX-on cluster (`c7a`, `c7i` with AMX, `m8g`):
+
+- **`stage-split` (EP+D disaggregation):** prompt work runs on one node and decode on another, saving, copying and restoring the slot KV cache ([`docs/phase2-split.md`](docs/phase2-split.md), [`docs/routing-stage-split.md`](docs/routing-stage-split.md)). On the live AMX-on traces it meets the most SLOs under bursty load: **46.0%** vs 39.7% for `stage` and 34.1% for `ect` at load 0.7, and 59.6% vs 56.7% at 100% load seed 1. TPOT SLO attainment rises from 73.9% to 81.2% at 100% load. Full tables: [`results/routing-split/live-amx/tables.md`](results/routing-split/live-amx/tables.md).
+- **`stage-tpot` (TPOT protection):** stops a long prompt from pushing a decoding neighbour past its TPOT budget. In the TPOT/prefix MVP simulation at 120% load it meets 39.1% of all SLOs vs 37.3% for `stage` and 27.7% for `ect` ([`docs/routing-tpot-prefix-mvp.md`](docs/routing-tpot-prefix-mvp.md)).
+- **`stage-prefix` / `stage-both` (resident KV reuse):** a follow-up turn reuses its context's KV cache only when the slot is verified still intact ([`src/router/prefix.py`](src/router/prefix.py)). In isolation, warm reuse cuts follow-up TTFT by **95.9%**; in the seven-policy evaluation at 140% load, **`stage-prefix` raises overall SLO attainment from 30.0% (`stage`) and 30.4% (`ect`) to 42.7%** — the best result at that load.
+
+### 7. Seven-policy evaluation and team macrobenchmark
+
+The final evaluation replays a mixed multimodal workload with three-turn conversations at loads 0.6, 1.0 and 1.4, comparing **seven policies** on the same traces (`results/7-policies/`, interactive report: [`router_report.html`](results/7-policies/report/router_report.html)):
+
+| Load | `least` | `ect` | `stage` | `stage-split` | `stage-tpot` | `stage-prefix` | `stage-both` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0.6 | 83.0% | 82.1% | 88.4% | 93.8% | 89.3% | **93.8%** | 92.9% |
+| 1.0 | 47.8% | 65.7% | 73.6% | 74.2% | 74.2% | **74.7%** | 68.5% |
+| 1.4 | 13.4% | 30.4% | 30.0% | 40.3% | 40.7% | **42.7%** | **42.7%** |
+
+*Overall SLO attainment (requests meeting completion, TTFT and TPOT targets); best per row in bold.*
+
+The team macrobenchmark replays real text, image and audio requests on **Azure LLM Inference 2023 conversation arrivals** at 100% and 140% load ([`docs/macrobenchmark.md`](docs/macrobenchmark.md)). At 100% load `stage-split` leads with 61.3% overall SLO attainment vs 46.4% for `ect`; at 140% load every policy's backlog grows, and `stage-tpot` leads with 17.3% vs 9.2% for `ect`. Routing cannot replace capacity once the cluster is saturated.
+
+![Overall SLO attainment over time on the team macrobenchmark](results/macro-team-mixed/analysis/macro_attainment_over_time.png)
+
 ## How the router works
 
 [`src/router/`](src/router/) implements the policies; [`src/main.py`](src/main.py) replays a trace against the live cluster or simulates the policies on it.
@@ -84,24 +108,28 @@ Chunked prefill (`-b 256 -ub 256`) does not remove the stalls on CPU: it improve
 - **`ect`** predicts, for every node, when the request would finish: the work already queued there plus this request's time on that node (from per-node, per-workload profiles, scaled by the node's measured slot gain). It picks the earliest.
 - **`adaptive`** holds requests in a router-side queue and corrects `ect`'s estimates with a slowdown factor per pair of request types, learned from completed requests.
 - **`stage`** ([`src/router/stage.py`](src/router/stage.py)) keeps a predicted timeline of each running request's stages (prompt work, then decode). Prompt work runs one request at a time and freezes the neighbours' decode; requests decoding together slow by the node's measured decode slowdown. For each node, and each time a slot frees up there, it predicts the new request's TTFT and finish and the delay it adds to its neighbours, then picks the option with the fewest SLO violations and the earliest finish. If waiting for a better node wins, it holds the request in the queue. Timelines are corrected live from each request's first token.
+- **`stage-split`** adds EP+D options: prompt work on one node, decode on another, scoring each `(src, dst, start)` by predicted KV-ready time and decode finish.
+- **`stage-tpot`** adds a penalty for pushing a decoding neighbour past its TPOT budget.
+- **`stage-prefix` / `stage-both`** ([`src/router/prefix.py`](src/router/prefix.py)) track resident slots and verified prefix evidence so follow-up turns reuse cached prompt work; `stage-both` combines TPOT protection with prefix reuse.
 
-[`src/stagesim.py`](src/stagesim.py) is an offline stage-level simulator: `validate` checks its node model against the measured interference slowdowns, and `run` compares all five policies on a trace.
+[`src/stagesim.py`](src/stagesim.py) is an offline stage-level simulator: `validate` checks its node model against the measured interference slowdowns, and `run` compares every policy on a trace.
 
-**Also measured:** per-stage timing (encode, prefill, decode) from a patched `llama-server`, the network cost of moving requests and KV caches between nodes, and splitting one request across two nodes (prefill on one, decode on another). Method and results: [interference](docs/phase2-interference.md), [prefill/decode split](docs/phase2-split.md), [traffic generation](docs/phase2-traffic-generation.md).
+**Also measured:** per-stage timing (encode, prefill, decode) from a patched `llama-server`, the network cost of moving requests and KV caches between nodes, and splitting one request across two nodes (prefill on one, decode on another). Method and results: [interference](docs/phase2-interference.md), [prefill/decode split](docs/phase2-split.md), [traffic generation](docs/phase2-traffic-generation.md), [stage routing](docs/routing-stage.md), [stage-split](docs/routing-stage-split.md).
 
 ## Repository layout
 
 ```
-src/            benchmark client, router/ (all policies), stage simulator, trace generator, cluster runner, server setup (run.sh)
-tests/          unit tests for the adaptive and stage-aware routers
-analysis/       figures and write-ups: figures/, routing/, quantization/
-results/        raw measurements: phase1/ (per-node profiles), routing/, routing-stage/, interference/, concurrency/, split/, movement/, quality/
+src/            benchmark client, router/ (all policies), stage simulator, trace generator, cluster runner, macrobenchmark pipeline, server setup
+tests/          unit tests for the adaptive, stage-aware and macrobenchmark code
+analysis/       figures and write-ups: figures/, routing/, quantization/, phase2/, evaluation/
+results/        raw measurements: phase1/ (per-node profiles), routing/, routing-stage/, routing-adaptive/, routing-split/, routing-stage-tpot/, 7-policies/, macro-team-mixed/, interference/, concurrency/, split/, movement/, quality/
+data/reuse/     multi-turn dialogue manifests and media for prefix reuse
+traces/         the open-loop traffic traces replayed by every routing policy (phase2/, macro/)
 docs/           methodology for each experiment, cluster runbook, reproduction steps
-traces/         the open-loop traffic traces replayed by every routing policy (phase2/: Poisson and on/off traces)
 patches/        llama.cpp patch that reports per-request encoding time
 ```
 
-**Docs:** [baseline benchmarks](docs/baseline-benchmark.md) · [routing benchmarks](docs/routing-benchmark.md) · [GPU benchmark](docs/gpu-benchmark.md) · [setup, reproduction and file layout](docs/reproduce.md) · [cluster runbook](docs/routing-cluster-runbook.md)
+**Docs:** [baseline benchmarks](docs/baseline-benchmark.md) · [routing benchmarks](docs/routing-benchmark.md) · [GPU benchmark](docs/gpu-benchmark.md) · [stage routing](docs/routing-stage.md) · [stage-split](docs/routing-stage-split.md) · [TPOT & prefix reuse](docs/routing-tpot-prefix-mvp.md) · [team macrobenchmark](docs/macrobenchmark.md) · [setup, reproduction and file layout](docs/reproduce.md) · [cluster runbook](docs/routing-cluster-runbook.md)
 
 ## References
 
