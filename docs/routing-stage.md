@@ -2,9 +2,9 @@
 
 **Code:** [`src/router/stage.py`](../src/router/stage.py) (the `stage` and `stage-tpot` policies), [`src/stagesim.py`](../src/stagesim.py) (stage-level simulator), [`src/main.py`](../src/main.py) (`run --policy stage`). Tests: [`tests/test_stage_router.py`](../tests/test_stage_router.py).
 
-**Results:** live runs in [`results/routing-stage/`](../results/routing-stage/) and, for `adaptive`, [`results/routing-adaptive/`](../results/routing-adaptive/) (comparison table in [`compare.txt`](../results/routing-stage/compare.txt)); simulator in [`results/stagesim/`](../results/stagesim/).
+**Results:** live runs in [`results/routing-stage/`](../results/routing-stage/) (comparison table in [`compare.txt`](../results/routing-stage/compare.txt)).
 
-Builds on: the Phase 1 routing benchmark ([routing-benchmark.md](routing-benchmark.md)) and experiment 4, interference ([phase2-interference.md](phase2-interference.md)).
+Builds on: the Phase 1 routing benchmark and experiment 4, interference.
 
 ## 1. Summary
 
@@ -145,11 +145,11 @@ At 60% load `stage` behaves almost like `ect`, sending each modality to its fast
 
 ### 5.3 Simulator
 
-**Validation** ([`results/stagesim/validate.txt`](../results/stagesim/validate.txt)). The simulator replays experiment 4's closed-loop pairs with the node model from section 3. Its predicted slowdowns match the 56 measured cells with a **median error of 2.3%**, including the extreme m8g cells: chat next to 3,072-token text, measured 23.45× and predicted 22.71×. The largest misses are on the c7a, where the measured slowdowns of 1.90× and 2.24× were predicted at about 1.5× and 1.8×.
+**Validation.** The simulator replays experiment 4's closed-loop pairs with the node model from section 3. Its predicted slowdowns match the 56 measured cells with a **median error of 2.3%**, including the extreme m8g cells: chat next to 3,072-token text, measured 23.45× and predicted 22.71×. The largest misses are on the c7a, where the measured slowdowns of 1.90× and 2.24× were predicted at about 1.5× and 1.8×.
 
 **Simulator vs live.** At 60% load the simulator predicts 84.8% of requests meeting all SLOs under `stage` and 83.9% under `ect`; live, the figures were 83.0% and 77.7%. At 100% load it predicts 53.9% and 50.6%; live, 47.8% and 41.0%. The simulator gets the ranking right but overestimates `ect` by 6–10 points, since `ect`'s co-running interference is exactly what the live run punishes.
 
-**Load sweep** ([`results/stagesim/sweep.txt`](../results/stagesim/sweep.txt), [`summary.csv`](../results/stagesim/summary.csv)). Share of requests meeting all SLOs, two seeds per load. `adaptive` is the earlier interference-aware router.
+**Load sweep.** Share of requests meeting all SLOs, two seeds per load. `adaptive` is the earlier interference-aware router.
 
 | Load | Seed | rr    | least | ect   | adaptive | stage     | stage TPOT met / ect TPOT met |
 | ---- | ---- | ----- | ----- | ----- | -------- | --------- | ----------------------------- |

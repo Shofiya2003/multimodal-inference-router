@@ -11,7 +11,7 @@ We built a workload and replay pipeline to answer two questions: which of our si
 | Conversation manifest and pilot | Selects CoQA stories outside the catalog. Measures each turn cold on all three nodes and checks which nodes can reuse a cached prefix. | [macro_dialogues.py](../src/macro_dialogues.py), [macro_pilot.py](../src/macro_pilot.py) |
 | Trace builder | Converts Azure timestamps to seconds, assigns requests to arrivals, and inserts complete three-turn sessions. Writes a trace CSV and a JSON file recording its inputs and realized counts. | [macro_azure.py](../src/macro_azure.py), [macro_trace.py](../src/macro_trace.py) |
 | Replay and queue | Registers the macro classes for the duration of a replay, then restores the team registries. Schedules each policy and checks the pilot, capabilities, and manifest hashes before each conversation run. | [macro_core.py](../src/macro_core.py), [macro_run.py](../src/macro_run.py), [macro_queue.py](../src/macro_queue.py) |
-| Analysis | Joins requests to their trace, scores latency targets, and pairs each policy’s results with the same requests under `stage`. | [macro_analyze.py](../analysis/phase2/macro_analyze.py), [macro_tables.py](../analysis/phase2/macro_tables.py) |
+| Analysis | Joins requests to their trace, scores latency targets, and pairs each policy’s results with the same requests under `stage`. | [`results/macro-team-mixed/analysis/`](../results/macro-team-mixed/analysis/) |
 
 ## What each request contains
 
@@ -139,4 +139,4 @@ Compare `overall_slo_attainment` and `overall_slo_attainment_diff` within each n
 - Image questions and images: [VQA v2](https://visualqa.org/download.html) and [COCO](https://cocodataset.org/).
 - Reading conversations and chat prompts: [Stanford CoQA](https://huggingface.co/datasets/stanfordnlp/coqa) and [ShareGPT Vicuna Unfiltered](https://huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered).
 
-- The existing [VisDial and Audio Dialogues manifest](../data/reuse/manifest.jsonl) and [dataset provenance](docs/routing-tpot-prefix-mvp.md) identify the image and audio examples.
+- The existing [VisDial and Audio Dialogues manifest](../data/reuse/manifest.jsonl) and [dataset provenance](routing-tpot-prefix-mvp.md) identify the image and audio examples.

@@ -18,7 +18,7 @@ Use the c7a.2xlarge, c7i.2xlarge and m8g.xlarge setup with the same Qwen2.5-Omni
 CACHE_RAM=0 SLOTS=2 CTX=8192 ./src/run.sh qwen Q8_0
 ```
 
-On the router host, configure the SSH aliases and local forwards 18080, 18081 and 18082 to the respective servers' loopback port 8080. See the [cluster runbook](routing-cluster-runbook.md) for SSH setup. Confirm all three endpoints before profiling:
+On the router host, configure SSH aliases and local forwards 18080, 18081 and 18082 to the respective servers' loopback port 8080. Confirm all three endpoints before profiling:
 
 ```bash
 for port in 18080 18081 18082; do
@@ -46,4 +46,4 @@ Check that the smoke trace contains dialogue turns and compare reserved slots, a
 
 For a matched mixed run, generate a new trace once with `--mix default --load 1 --requests 72 --duration 900 --reuse-ratio 0.5` and the same seed and pilot file. The JSON sidecar reports the realized request and follow-up counts. Install the original datasets on the router host for arrivals left unchanged by the dialogue overlay. Replay the same CSV sequentially with `least`, `ect`, `stage`, `stage-split`, `stage-tpot`, `stage-prefix`, and `stage-both`, passing the same pilot file and output mode to each. The runner clears idle slots after warmup. Keep `requests_dialogue.csv`, `summary_dialogue.csv`, and the pilot artifacts with the run logs. Cache ratios use observations with consistent server counters. An empty ratio means there were no such observations.
 
-For `stage-split`, configure the same model and usable slot save and restore on each node. The original split transport defaults to direct node-to-node copy. Its transfer timings are recorded in `splits.csv`. [Stage-split setup and archived experiments](routing-stage-split.md)
+For `stage-split`, configure the same model and usable slot save and restore on each node. The original split transport defaults to direct node-to-node copy. Its transfer timings are recorded in `splits.csv`.

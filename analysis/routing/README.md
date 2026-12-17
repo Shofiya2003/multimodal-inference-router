@@ -1,6 +1,6 @@
 # Routing Benchmarks: Results
 
-Setup and how to run: [`docs/routing-benchmark.md`](../../docs/routing-benchmark.md). Raw data: [`results/routing/`](../../results/routing/). Regenerate the tables and figures: `python analysis/routing/analyze_routing.py`. The same write-up as a Word document: `routing-results.docx`.
+Raw data: [`results/routing/`](../../results/routing/) and [`results/routing-stage/`](../../results/routing-stage/). Regenerate the figures: `python analysis/routing/analyze_routing.py`.
 
 The baseline benchmarks showed that no CPU architecture is fastest for every modality: chat ran fastest on Graviton, images and audio on AMD, and long text on AMD or on Intel with AMX. A request's modality is known when it arrives, so we benchmarked how much a router gains by using it, on a small cluster of different CPUs under realistic traffic.
 
