@@ -9,7 +9,7 @@ Every node serves **Qwen2.5-Omni-3B** in llama.cpp's `llama-server` (commit `864
 The synthetic workload has four request types in nine sizes: chat (Dolly-15k), text summarization of 512/1,024/3,072 tokens (CNN/DailyMail), image description of 1/2/4 images (COCO 2017), and audio transcription of 10/40 s (Mini LibriSpeech). The macrobenchmark adds real CoQA, ShareGPT, VisDial and Audio Dialogues conversations.
 
 ```bash
-git clone https://github.com/Shofiya2003/STRIDE.git && cd STRIDE
+git clone https://github.com/Shofiya2003/multimodal-inference-router.git && cd multimodal-inference-router
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ./src/run.sh qwen                    # builds llama.cpp, downloads Q8_0 + mmproj, starts llama-server

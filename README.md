@@ -56,7 +56,7 @@ Datasets ──▶ Traffic traces ──▶ STRIDE router ──▶ llama-server
 ## Setup
 
 ```bash
-git clone https://github.com/Shofiya2003/STRIDE.git && cd STRIDE
+git clone https://github.com/Shofiya2003/multimodal-inference-router.git && cd multimodal-inference-router
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 PYTHONPATH=src python -m pytest tests
